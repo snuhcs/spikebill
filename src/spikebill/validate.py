@@ -1,32 +1,33 @@
 """Reproducible validation: `python -m spikebill.validate` (or `spikebill-validate`).
 
 Reruns the checks behind the validation claims in docs/cost_model.md section 10 and prints pass / fail against the
-criteria that were fixed before the original experiments ran:
+criteria that were fixed before the original experiments ran. V1-V6 are the test IDs of the white paper's table of
+pre-registered tests:
 
-1. SANA-FE (E1b, Loihi 1, held-out configurations): this model vs the SANA-FE event-level simulator (v2.2.9,
+1. SANA-FE (V2, Loihi 1, held-out configurations): this model vs the SANA-FE event-level simulator (v2.2.9,
    `pip install sanafe`), same chip parameters, mapping and activity. DVS gesture net with mappings M4 / M5 (1000 steps)
    and random networks on {2, 16, 32} cores x spike fraction {0.2, 0.7} (100 steps, seed 1). Criteria: dynamic energy
    per run within +-10% and total latency within +-20% for every configuration; per-step latency within +-20% on
    >= 75% of steps, pooled per workload. Skipped (reported as such) when `sanafe` is not installed.
-2. Packet level (E5 workload B, Loihi 2, 2x2 and 4x4 chips): the model's network time vs the event-driven packet simulator
+2. Packet level (V4 workload B, Loihi 2, 2x2 and 4x4 chips): the model's network time vs the event-driven packet simulator
    `spikebill.packetsim` on synthetic traffic (uniform, bit-complement, hotspot; 4 / 16 / 64 messages per core; seeds 0-2).
-   Criterion (E5): |error| > 20% on at most 50% of the steps of the group. E5 found the low-load steps (4 messages
+   Criterion (V4): |error| > 20% on at most 50% of the steps of the group. V4 found the low-load steps (4 messages
    per core) over-estimated by 16-31% (path latency added in series); they are reported, not hidden.
-3. chip_broadcast (E5b, Loihi 2, multi-chip): the model's network time vs `packetsim.simulate_step` on two sparse
-   networks spanning 33 chips (fan-out 256 / 64, rates 0.01 / 0.05, seeds 1-2; the E5b W1 graphs). Criterion (E5b):
+3. chip_broadcast (V5, Loihi 2, multi-chip): the model's network time vs `packetsim.simulate_step` on two sparse
+   networks spanning 33 chips (fan-out 256 / 64, rates 0.01 / 0.05, seeds 1-2; the V5 W1 graphs). Criterion (V5):
    |error| > 20% on at most 25% of the steps.
-5. DVS at packet level (E5 workload A, Loihi 1, mappings M1-M5): spikes from `spikebill.funcsim` (1000 steps, 10 sampled
+5. DVS at packet level (V4 workload A, Loihi 1, mappings M1-M5): spikes from `spikebill.funcsim` (1000 steps, 10 sampled
    steps per mapping), exact per-neuron destinations as packets vs the model's network time from the step's counts
-   and rate-weighted flows. Criterion (E5): |error| > 20% on at most 25% of the steps. Needs `sanafe` (network and
+   and rate-weighted flows. Criterion (V4): |error| > 20% on at most 25% of the steps. Needs `sanafe` (network and
    input data); skipped otherwise.
-6. funcsim vs SANA-FE (E3(a), DVS M4 / M5, 1000 steps): spikes per layer identical, and the cost computed from
+6. funcsim vs SANA-FE (V3, DVS M4 / M5, 1000 steps): spikes per layer identical, and the cost computed from
    funcsim's activity alone within the check-1 criteria (energy 10%, latency 20%). Needs `sanafe`.
 4. A real public model: zoo:spikegpt_216m (13 chips, greedy
    mapping, one mean pipelined step), unicast and tree multicast, seeds 1-3, vs `packetsim.simulate_step`. Criterion
-   as 3 (E5b's), chosen after a first look at seed 1 (errors -5% / -7%): post-hoc, stated as such.
+   as 3 (V5's), chosen after a first look at seed 1 (errors -5% / -7%): post-hoc, stated as such.
 
-The SANA-FE harness is a copy of the white paper's E1 / E1b harness (same construction, seeds and
-activity extraction), so a pass here reproduces E1b's numbers.
+The SANA-FE harness is a copy of the white paper's SANA-FE harness (same construction, seeds and
+activity extraction), so a pass here reproduces V2's numbers.
 """
 import argparse
 import json
@@ -93,7 +94,7 @@ def _build_dvs(sanafe, arch, counts):
 
 
 def _build_random(sanafe, n_cores, per_core, msgs, syn_per_msg, frac, seed, arch):
-    """SANA-FE's random benchmark (scripts/tcad2025/random_network.py), re-implemented as in E1."""
+    """SANA-FE's random benchmark (scripts/tcad2025/random_network.py), re-implemented as in V1."""
     rng = random.Random(seed)
     snn = sanafe.Network()
     N = n_cores * per_core
@@ -127,7 +128,7 @@ def _neuron_rates(r, group_sizes):
 
 
 def _activity_from_trace(r, names, group_of, syn_into, n_bias):
-    """Per-step spikes per population from the spike trace; 'updated' neurons split as in E1 (input layer: its biased
+    """Per-step spikes per population from the spike trace; 'updated' neurons split as in V1 (input layer: its biased
     neurons; the rest shared by synaptic events received)."""
     spikes_t, active_t = [], []
     upd = r["perf_trace"]["updated"]
@@ -220,7 +221,7 @@ def _rand_case(sanafe, chip, n_cores, frac, steps, seed=1):
 
 
 def sanafe_check(dvs=tuple(DVS), rand=tuple(RAND), dvs_steps=1000, rand_steps=100, log=print):
-    """E1b held-out check. Returns dict(status="pass"|"fail"|"skipped", rows, criteria)."""
+    """V2 held-out check. Returns dict(status="pass"|"fail"|"skipped", rows, criteria)."""
     sanafe = _sanafe()
     if sanafe is None:
         return dict(status="skipped", reason="sanafe not installed (pip install sanafe==2.2.9)")
@@ -245,7 +246,7 @@ def _fmt(r):
             f"steps within 20%: {r['step_within_20pct']:.2f}")
 
 
-# -------------------------------------------------------------------------------------------- packet level (E5 B)
+# -------------------------------------------------------------------------------------------- packet level (V4 B)
 def _inject_times(src, t_out, rng):
     order = rng.permutation(len(src))
     s = src[order]
@@ -271,7 +272,7 @@ def _t_agg_list(chip, mesh, src, sxy, dxy):
 
 
 def _finite_one(args):
-    """One E23 configuration: E5 workload B traffic (same RNG seeds as packet_check), simulated with link queues of
+    """One V6 configuration: V4 workload B traffic (same RNG seeds as packet_check), simulated with link queues of
     each buffer depth in `bufs` (None = infinite) against the model's infinite-buffer network time."""
     side, pattern, load, seed, bufs = args
     chip = chip_mod.load("loihi2")
@@ -306,9 +307,9 @@ def _finite_one(args):
 
 
 def finite_buffer_check(bufs=(None, 16, 4), sides=(2, 4), loads=(4, 16, 64), seeds=(0, 1, 2), workers=8):
-    """E23: the infinite-buffer network term vs packetsim.simulate_finite with link queues of B packets and credit
-    back-pressure, on E5 workload B (uniform / complement / hotspot, 54 configurations). Returns the share of
-    configurations within 20% and the worst error per B. No pass criterion here: E23's pre-registered criterion
+    """V6: the infinite-buffer network term vs packetsim.simulate_finite with link queues of B packets and credit
+    back-pressure, on V4 workload B (uniform / complement / hotspot, 54 configurations). Returns the share of
+    configurations within 20% and the worst error per B. No pass criterion here: V6's pre-registered criterion
     (B = 4 within 20% on >= 75%) was refuted; the model holds down to B = 16 (docs/cost_model.md)."""
     from . import sweep
     jobs = [(s, p, l, sd, tuple(bufs)) for s in sides for p in ("uniform", "complement", "hotspot")
@@ -323,7 +324,7 @@ def finite_buffer_check(bufs=(None, 16, 4), sides=(2, 4), loads=(4, 16, 64), see
 
 
 def packet_check(chips_sides=(2, 4), loads=(4, 16, 64), seeds=(0, 1, 2), log=print):
-    """E5 workload B (same seeds). Returns dict(status, rows, criteria)."""
+    """V4 workload B (same seeds). Returns dict(status, rows, criteria)."""
     rows = []
     for side in chips_sides:
         rows += _packet_group(side, loads, seeds, log)
@@ -373,7 +374,7 @@ def _packet_group(chips_side, loads, seeds, log):
 
 
 def broadcast_check(log=print):
-    """E5b W1 multi-chip graphs in chip_broadcast mode. Returns dict(status, rows, criteria)."""
+    """V5 W1 multi-chip graphs in chip_broadcast mode. Returns dict(status, rows, criteria)."""
     chip = chip_mod.load("loihi2").with_multicast("chip_broadcast")
     rows = []
     for N, fan in ((65536, 256), (262144, 64)):
@@ -440,8 +441,8 @@ def _dvs_graph(L, core_of, edges, rates, chip):
 
 
 def funcsim_check(maps=tuple(DVS), steps=1000, log=print):
-    """Check 6 (E3(a)): funcsim in Loihi semantics vs SANA-FE on the DVS net: spikes per layer identical, and the cost
-    from funcsim's activity (no SANA-FE trace) within the E1b criteria of SANA-FE (energy 10%, latency 20%)."""
+    """Check 6 (V3): funcsim in Loihi semantics vs SANA-FE on the DVS net: spikes per layer identical, and the cost
+    from funcsim's activity (no SANA-FE trace) within the V2 criteria of SANA-FE (energy 10%, latency 20%)."""
     sanafe = _sanafe()
     if sanafe is None:
         return dict(status="skipped", reason="sanafe not installed", rows=[])
@@ -476,7 +477,7 @@ def funcsim_check(maps=tuple(DVS), steps=1000, log=print):
 
 
 def dvs_packet_check(maps=tuple(DVS_ALL), log=print):
-    """Check 5 (E5 workload A). Returns dict(status, rows, criteria); status "skipped" without sanafe."""
+    """Check 5 (V4 workload A). Returns dict(status, rows, criteria); status "skipped" without sanafe."""
     sanafe = _sanafe()
     if sanafe is None:
         return dict(status="skipped", reason="sanafe not installed", rows=[])
@@ -562,26 +563,26 @@ def main(argv=None):
     a = p.parse_args(argv)
     out = {}
     if not a.skip_sanafe:
-        print("1. vs SANA-FE event-level simulator (E1b held-out, Loihi 1)")
+        print("1. vs SANA-FE event-level simulator (V2 held-out, Loihi 1)")
         out["sanafe"] = sanafe_check(dvs=() if a.quick else tuple(DVS))
         print(f"   -> {out['sanafe']['status'].upper()}" + (f" ({out['sanafe'].get('reason')})"
                                                            if out["sanafe"]["status"] == "skipped" else ""))
     if not a.skip_packet:
-        print("2. network term vs packet-level simulation (E5 workload B, Loihi 2, 2x2 and 4x4 chips)")
+        print("2. network term vs packet-level simulation (V4 workload B, Loihi 2, 2x2 and 4x4 chips)")
         out["packet"] = packet_check()
         print(f"   -> {out['packet']['status'].upper()} "
               f"({out['packet']['criteria']['share_outside_20pct']:.0%} of steps outside +-20%; limit 50%)")
         if not a.quick:
-            print("3. chip_broadcast network term vs packet-level simulation (E5b, Loihi 2, 33 chips)")
+            print("3. chip_broadcast network term vs packet-level simulation (V5, Loihi 2, 33 chips)")
             out["broadcast"] = broadcast_check()
             print(f"   -> {out['broadcast']['status'].upper()} "
                   f"({out['broadcast']['criteria']['share_outside_20pct']:.0%} of steps outside +-20%; limit 25%)")
-            print("5. DVS packet level (E5 workload A, Loihi 1, mappings M1-M5)")
+            print("5. DVS packet level (V4 workload A, Loihi 1, mappings M1-M5)")
             out["dvs_packet"] = dvs_packet_check()
             print(f"   -> {out['dvs_packet']['status'].upper()}" + (
                 f" ({out['dvs_packet']['criteria']['share_outside_20pct']:.0%} of steps outside +-20%; limit 25%)"
                 if out["dvs_packet"]["status"] != "skipped" else f" ({out['dvs_packet'].get('reason')})"))
-            print("6. funcsim vs SANA-FE (E3(a): spikes identical, cost from funcsim activity; DVS M4 / M5)")
+            print("6. funcsim vs SANA-FE (V3: spikes identical, cost from funcsim activity; DVS M4 / M5)")
             out["funcsim"] = funcsim_check()
             print(f"   -> {out['funcsim']['status'].upper()}")
             print("4. a real model: zoo:spikegpt_216m mean step vs packet-level simulation (Loihi 2, 13 chips)")

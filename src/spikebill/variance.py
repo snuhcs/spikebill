@@ -1,4 +1,4 @@
-"""Spike-count fluctuations: how far the mean-count step is from the expected step (E22).
+"""Spike-count fluctuations: how far the mean-count step is from the expected step.
 
 The cost model takes core loads from mean spike counts, i.e. the busiest core of the expected loads (max of
 expectations). `busiest_core` draws per-core spikes as Binomial(neurons of the population on the core, rate),
@@ -114,13 +114,13 @@ def _emax(mu, sd, tin, bn, core_timing, z, grid):
 
 def expected_compute(cm, spikes, active, draws=32, seed=0, z=8.0, grid=4096):
     """Expected busiest-core compute time under independent Binomial spikes (the model of `busiest_core`), without
-    per-core sampling (release gap 25). Sender side (spike generation, message copies): per core exact (scaled
+    per-core sampling. Sender side (spike generation, message copies): per core exact (scaled
     Binomial) when the core holds one spiking population, Gaussian with matched moments otherwise; cores independent;
     E[max_c Y_c] = y0 + int_{y0}^inf (1 - prod_c F_c(y)) dy, Y_c = max(X_c, t_in_c) (core_timing "max") or
     X_c + t_in_c ("sum"). Receive side (t_in, linear in the population totals, shared by all cores receiving from a
     population): if it can set the busiest core (within z standard deviations), `draws` Binomial draws of the
     population totals (seeded), each integrated as above, averaged; otherwise held at its mean (no sampling).
-    The sender counts and the totals are drawn independently (ignores their dependence; E22(b)).
+    The sender counts and the totals are drawn independently (ignores their dependence).
     Returns (expected compute time, compute time at mean counts)."""
     mu, sd, tin, bn = _sender_moments(cm, spikes, active)
     ct = cm.chip.core_timing

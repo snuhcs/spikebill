@@ -6,7 +6,7 @@
     print(rep.summary()); rep.save("out.json"); rep.view("out.html")
 
 Activity: per-population firing rates (spikes per neuron per SNN time step; e.g. from a training framework, or
-`spikebill.funcsim` in the chip's semantics, which E3 shows matters), or a per-step trace (`run_trace`; `power_trace` gives energy / time / power per step).
+`spikebill.funcsim` in the chip's semantics, which changes the cost), or a per-step trace (`run_trace`; `power_trace` gives energy / time / power per step).
 Chip steps per inference: "pipelined" (default; a spike crosses one layer per chip step, so an inference of T SNN
 steps takes T + depth chip steps, the Loihi execution model) or "lockstep" (T chip steps, layer delays ignored).
 """
@@ -230,7 +230,7 @@ class Report:
     def variance_check(self, steps=200, seed=0):
         """Is the mean-count step reliable for this mapping? Draws Binomial per-core spikes (spikebill.variance) and
         returns R = E[step] / step(mean counts) and R_compute for the compute term alone (value parameters). R near 1:
-        fine; a large R_compute: cores holding few neurons of a hot sender (E22). Needs the original run."""
+        fine; a large R_compute: cores holding few neurons of a hot sender. Needs the original run."""
         from . import variance
         g, chip, m, sp, ac = self._snapshot_args
         return variance.busiest_core(compiled.compile_model(g, chip.at("value"), m), sp, ac, steps=steps, seed=seed)
@@ -334,7 +334,7 @@ def _binomial_step(cm, spikes, act, r):
 
 def _check_pops(g, d, what, hi):
     """Activity dicts name populations of the graph: a typo would otherwise silently fall back to the graph's own
-    rate (release gap 38). Values must be finite, >= 0 and (active) <= 1."""
+    rate. Values must be finite, >= 0 and (active) <= 1."""
     import difflib
     import math
     import numbers
@@ -407,13 +407,13 @@ class Simulator:
         {pop: fraction of neurons updated} (default: estimated from received events); steps: SNN steps (default:
         the graph's); execution "pipelined" (T + depth chip steps) | "lockstep" (T); balance: load-balance the
         mapping (objective "edp" | "energy" | "latency"); ranges: also evaluate all parameters at low / high;
-        max_chips / max_energy_increase / balance_margin (headroom, E29): options of the balanced mapping (see spikebill.balance.balance); place: also
+        max_chips / max_energy_increase / balance_margin (headroom): options of the balanced mapping (see spikebill.balance.balance); place: also
         search the placement (fill order, spikebill.place.search) and keep the best order under `objective`
-        (place="split": populations may also occupy non-contiguous blocks, release gap 23); with
-        balance, jointly for every balancer candidate (E20: -36 to -38% EDP on the network-bound Meta-SpikeFormer 55M, 0% on the compute-bound zoo transformers).
+        (place="split": populations may also occupy non-contiguous blocks); with
+        balance, jointly for every balancer candidate (-36 to -38% EDP on the network-bound Meta-SpikeFormer 55M, 0% on the compute-bound zoo transformers).
         spike_variance: "mean" (default; core loads from mean spike counts) | "binomial" (the compute term is the
         expected busiest core under independent Binomial spikes, spikebill.variance.expected_compute; static energy
-        follows the step; the mapping is still chosen on means; E22). Returns a Report."""
+        follows the step; the mapping is still chosen on means). Returns a Report."""
         if spike_variance not in ("mean", "binomial"):
             raise ValueError(f"spike_variance must be 'mean' or 'binomial', not {spike_variance!r}")
         g = self.graph
@@ -560,10 +560,10 @@ class Simulator:
         populations keep the graph's rate). The mapping is chosen once at the mean rates over the inputs (balanced
         unless balance=False), as a chip compiled once and then fed many inputs; each input is evaluated on that
         fixed mapping, chip parameters at their values. Returns energy / latency samples per inference, their
-        percentiles, min / max, the cost at the mean rates and the mean of the per-input costs (E26).
+        percentiles, min / max, the cost at the mean rates and the mean of the per-input costs.
         map_rates: the rates the mapping is chosen at: "mean" (default), a number q (per-population q-th percentile
-        over the inputs, a tail-aware mapping, E28), or an explicit {pop: rate} (e.g. from a separate fit set).
-        balance_margin: headroom for the balancer (spikebill.balance.balance(margin=...), E29)."""
+        over the inputs, a tail-aware mapping), or an explicit {pop: rate} (e.g. from a separate fit set).
+        balance_margin: headroom for the balancer (spikebill.balance.balance(margin=...))."""
         rates_list = [dict(r) for r in rates_list]
         if not rates_list:
             raise ValueError("rates_list is empty")

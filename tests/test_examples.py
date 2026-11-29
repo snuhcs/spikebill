@@ -24,13 +24,13 @@ def test_example_runs(script, tmp_path):
 
 
 def test_reproduce_paper_subset(tmp_path):
-    """examples/reproduce_paper.py: one model's Table-transformers numbers match the paper (full run: ~3 min, 112 numbers)."""
+    """examples/reproduce_paper.py: one model's Table 2 numbers match the paper (full run: ~3 min, 98 numbers; 109 with --validate)."""
     env = dict(os.environ, PYTHONPATH=os.path.join(ROOT, "src"))
     out = tmp_path / "rep.json"
     r = subprocess.run([sys.executable, os.path.join(EX, "reproduce_paper.py"), "--only", "table.sdt_v1_8_512",
                         "--workers", "2", "--out", str(out)], env=env, capture_output=True, text=True, timeout=600)
     assert r.returncode == 0, r.stdout[-2000:] + r.stderr[-2000:]
-    assert "12 / 12 numbers match the paper" in r.stdout
+    assert "10 / 10 numbers match the paper" in r.stdout
 
 
 def test_readme_quickstart_runs(tmp_path):

@@ -1,6 +1,6 @@
 """spikebill: chip-level energy and latency of spiking neural networks on neuromorphic hardware."""
 
-__version__ = "0.2.0"
+__version__ = "0.2.1"
 
 from .api import Simulator, spread_block  # noqa: E402,F401
 from .build import NetBuilder  # noqa: E402,F401

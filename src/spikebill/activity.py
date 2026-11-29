@@ -5,8 +5,8 @@
     rep = Simulator("model.nir", chip="loihi2").run(rates=act.rates, steps=act.steps)
     ev, m = Simulator("model.nir", chip="loihi2").run_trace(act.spikes_t, act.active_t)
 
-`semantics="loihi"` delays spikes by one step per layer and quantises like Loihi (E3: spike-exact vs SANA-FE on its
-DVS network); "framework" mimics typical training-framework simulation (same-step propagation), which E3 found to
+`semantics="loihi"` delays spikes by one step per layer and quantises like Loihi (spike-exact against SANA-FE on its
+DVS network); "framework" mimics typical training-framework simulation (same-step propagation), which the white paper found to
 overstate chip cost ~1.8x.
 """
 from dataclasses import dataclass

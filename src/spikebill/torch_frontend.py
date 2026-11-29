@@ -33,7 +33,7 @@ nonzero products ("AND operations"), output elements and nonzero outputs, per in
 `info["unmapped_ops"]` with those counts. With `attention="excluded"` (default) the product is not mapped: its
 output carries the operands' provenance (consumers get one-to-one edges from Q, K, V), and the counts are left for
 the user to cost (e.g. as a co-processor). With `attention="andgate"` each product becomes neurons on the chip, as
-E4's AND-gate construction: an AND population (one neuron per (i, l, j) term of A[i, l] B[l, j], rate = measured
+The AND-gate construction: an AND population (one neuron per (i, l, j) term of A[i, l] B[l, j], rate = measured
 nonzero products) fed by A (contiguous, fan-out n) and B (strided, fan-out m), and a graded sum population (one neuron
 per output element, rate = measured nonzero outputs) fed one-to-one by the AND neurons; the output then comes from the
 sum population.
@@ -612,7 +612,7 @@ def from_torch(model, inputs, run=None, multi_step=False, steps=None, name=None,
                 # a reduction between the sources and the layer (e.g. a mean over tokens before the classifier head):
                 # the layer reads in_elems values, not every source neuron. Cost the reduction as a graded population
                 # of in_elems neurons, each fed by its share of the source elements (fan-out 1), and the layer from it
-                # (release gap 48, E30: dense from every token made the head bind the step).
+                # (dense from every token made the head bind the step).
                 in_elems = sizes[dst] / dout * din
                 tot = sum(sizes[x] for x in srcs)
                 if tot > 1.5 * in_elems and in_elems >= 1:

@@ -15,7 +15,7 @@ Multicast trees and link maxima are not in the proxy; the full model decides (`s
 Scope: what a population needs (cores, neurons per core) is the partitioner's job (greedy limits, spikebill.balance);
 this baseline moves only where those cores sit. Orders are population indices (each population one contiguous block)
 or segment lists [(population index, cores), ...] in which a population may occupy several non-adjacent blocks
-(`anneal(..., split=True)`; release gap 23).
+(`anneal(..., split=True)`).
 """
 import math
 
@@ -166,7 +166,7 @@ def spectral_order(proxy):
 
 
 def bisection_order(proxy, seed=0):
-    """Generic graph-partitioner baseline (release gap 30): recursive Kernighan-Lin bisection (networkx) of the
+    """Generic graph-partitioner baseline: recursive Kernighan-Lin bisection (networkx) of the
     symmetric population traffic graph; the fill order lists the two halves one after the other at every level, so
     populations that exchange traffic end up in the same part of the path. Edge-free subsets keep graph order.
     Halves have equal population counts (KL balances nodes, not cores)."""
@@ -307,18 +307,18 @@ class _Pool:
 def search(graph, chip, spikes, active, caps=None, iters=None, seed=0, objective="edp", calibrated=True,
            split=False, split_rounds=32, split_proposals=8, split_evals=2, workers=1, bisection_seeds=5):
     """Placement baseline for a partition (caps): candidate fill orders = graph order, spectral order, annealing on
-    the network-energy proxy (from the better of the two; E20), and, with `calibrated`, annealing on the proxy
-    calibrated to the full objective (network energy + busiest-cut time; release gap 24). Each candidate is evaluated
+    the network-energy proxy (from the better of the two), and, with `calibrated`, annealing on the proxy
+    calibrated to the full objective (network energy + busiest-cut time). Each candidate is evaluated
     with the full cost model. Returns dict(order, mapping, result, rows) with the best order under `objective` and one
     row per candidate (proxy and full-model numbers). split (needs calibrated): non-contiguous blocks, two candidates
     whose order is a segment list of (population, cores): `anneal_split` (annealing with split / merge moves on the
     calibrated proxy) and `split_refine` (hill climb from the best candidate so far: per round `split_proposals`
     random block moves, the `split_evals` best under the proxy evaluated with the full model, kept if better; the
-    proxy's cut time misses XY-routing hot spots, so the full model decides each step; release gap 23).
+    proxy's cut time misses XY-routing hot spots, so the full model decides each step).
     bisection_seeds: that many recursive Kernighan-Lin orders (`bisection_order`, seeds seed..) as further
-    candidates, after the others (0 gives the search before release gap 30).
+    candidates, after the others (0 leaves them out).
     workers > 1: the full-model evaluations of each split_refine round run in worker processes (same result as
-    workers=1: the proposals are accepted in the same order; release gap 28)."""
+    workers=1: the proposals are accepted in the same order)."""
     m0 = mapping_mod.map_graph(graph, chip, caps)
     px = Proxy(graph, chip, m0, spikes)
     rows, best, full = [], None, {}
@@ -345,7 +345,7 @@ def search(graph, chip, spikes, active, caps=None, iters=None, seed=0, objective
         start = min(cands.values(), key=px.score)
         cands["anneal_calibrated"] = anneal(px, init=start, iters=iters, seed=seed)[0]
         full_eval("anneal_calibrated", cands["anneal_calibrated"])
-    for b in range(bisection_seeds):                  # generic-partitioner candidates (E20(f): KL beat the search
+    for b in range(bisection_seeds):                  # generic-partitioner candidates (KL beat the search
         o = bisection_order(px, seed=seed + b)        # where one busy population feeds every block; lost elsewhere)
         cands[f"bisection_{b}"] = o
         full_eval(f"bisection_{b}", o)

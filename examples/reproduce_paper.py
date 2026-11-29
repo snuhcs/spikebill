@@ -4,22 +4,18 @@
     python examples/reproduce_paper.py --validate   # also the validation numbers (Sec. 4; needs sanafe, ~7 min)
     python examples/reproduce_paper.py --only table # claims whose id starts with "table"
 
-Each number is compared with `examples/expected/paper_numbers.json` (the value as printed in the paper and the paper's
-experiment ID); it matches when it rounds to the printed digits (half a unit of the last printed digit). Prints one line per number, writes
-`examples/out/reproduce.json`, exits with status 1 if any number is off.
+Each number is compared with `examples/expected/paper_numbers.json` (the value as printed in the paper and where it is
+printed); it matches when it rounds to the printed digits (half a unit of the last printed digit). Prints one line per
+number, writes `examples/out/reproduce.json`, exits with status 1 if any number is off.
 
-Covered: the three spiking transformers (Table "transformers": balanced mapping per parameter end, chips, energy,
-rows (c) 45 nm physical events, (c') + SRAM read, (d) synaptic and (e) dynamic energy,
-latency, ratio to the papers' own 45 nm estimates; E10), the first-order baseline (E15), the low Loihi 2 calibration
-scale s = 0.33 (E13), SpikeGPT-216M (E19(a)), greedy vs balanced mapping and the energy split (Sec. 5 text), the
-joint-uncertainty percentiles (E17), the favourable floor (E16(b)) and the layer variants (attention as AND-gate
-neurons, RepConv unfused; zoo variants, E10 baselines), Meta-SpikeFormer 55M (E19(b); zoo variant), the placement
-search on SDT V2 and the 55M model (E20(e), E20 calibrated-proxy addendum); with --validate, the validation numbers against SANA-FE and the
-packet-level simulator (E1b, E3(a), E5b; checked as bounds, see `validation`) and the finite-buffer
-network check (E23). Not reproducible from this repository: the case studies on models that are not released here
-(also in the pooled E5 packet-level share), wall-clock timings (machine-dependent,
-E9), the literature counts (E0) and row (b) of Table "transformers" (each paper's own formula applied to its own
-rate table, a reconstruction of the claim rather than a simulator output).
+Covered: the three spiking transformers (Sec. 6, Table 2: chips, energy per parameter end, rows (c), (c'), (d), (e),
+ratio to the papers' own 45 nm estimates, joint-uncertainty percentiles), the first-order estimate, the low Loihi 2
+calibration fit s = 0.33, the favourable floor, greedy vs balanced mapping and the energy split, the layer variants
+(attention as AND-gate neurons, RepConv unfused; zoo variants), SpikeGPT-216M and SDT V2-55M (Sec. 5; zoo variant), and
+the placement search on SDT V2; with --validate, the validation numbers against SANA-FE and the packet-level simulator
+(Sec. 4; checked as bounds where printed as a maximum) and the finite-buffer network check. Not reproducible from this
+repository: models that are not released here, wall-clock timings (machine-dependent), the literature survey and row (b)
+of Table 2 (each paper's own formula applied to its own rate table, a reconstruction rather than a simulator output).
 """
 import argparse
 import json
@@ -34,7 +30,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 
 TRANSFORMERS = ("sdt_v1_8_512", "spikingformer_8_512", "sdt_v2_31m")
 SETTINGS = zoo.REFERENCE_SETTINGS                     # loihi2, tree multicast, chip static, pipelined, balanced (edp)
-CORE_E = ("e_synop", "e_neuron_update", "e_neuron_active", "e_spike_gen", "e_spike_out", "e_hop")  # E6-scaled
+CORE_E = ("e_synop", "e_neuron_update", "e_neuron_active", "e_spike_gen", "e_spike_out", "e_hop")  # calibration-scaled
 EXPECTED = os.path.join(HERE, "expected", "paper_numbers.json")
 
 
@@ -54,7 +50,7 @@ ATTN_INTERNAL = ("_A", "_S", "_O", "_qk", "_g")      # zoo population names of a
 
 
 def physical_45nm(g, name):
-    """Row (c): physical synaptic events x E_AC + the first layer's dense MACs x E_MAC, per inference (E4, E10).
+    """Row (c): physical synaptic events x E_AC + the first layer's dense MACs x E_MAC, per inference (C3).
     SDT V1 / Spikingformer: the layers the papers count (attention internals, max-pool OR neurons and residual
     copies excluded, as in their formula); SDT V2: every synaptic event of the graph."""
     T, P = g.steps_per_inference, g.populations
@@ -70,7 +66,7 @@ def physical_45nm(g, name):
 
 
 def transformers(workers, models=TRANSFORMERS):
-    """Table "transformers" (E10) and the first-order baseline (E15): the mapping is balanced again at each
+    """Table 2 and the first-order estimate: the mapping is balanced again at each
     parameter end (the zoo's shipped reference keeps the value mapping for low / high, so its range differs)."""
     out, lat = {}, []
     for name in (n for n in TRANSFORMERS if n in models):
@@ -104,7 +100,7 @@ def transformers(workers, models=TRANSFORMERS):
 
 
 def calibration_low(workers, models=TRANSFORMERS):
-    """E13: per-event energies at the low end of the Loihi 2 calibration scale (s = 0.33), everything else at value."""
+    """Calibration fit s = 0.33: per-event energies at the low end of the Loihi 2 calibration scale (s = 0.33), everything else at value."""
     lo = chip_mod.load(SETTINGS["chip"]).params
     out = {}
     for name in (n for n in TRANSFORMERS if n in models):
@@ -116,7 +112,7 @@ def calibration_low(workers, models=TRANSFORMERS):
 
 
 def spikegpt(workers, models=None):
-    """E19(a): SpikeGPT-216M per token, tree multicast, value mapping with parameter ranges."""
+    """SpikeGPT-216M per token, tree multicast, value mapping with parameter ranges."""
     g = zoo.load("spikegpt_216m")
     tokens = g.steps_per_inference
     r = run(g, ranges=True, workers=workers).results
@@ -127,8 +123,8 @@ def spikegpt(workers, models=None):
 
 
 def validation(workers=None, models=None):
-    """Sec. 4 (E1b, E3(a), E5b) through spikebill.validate (needs `pip install sanafe`; about 7 min) and E23 (2 min).
-    The paper's ranges are maxima over runs and mappings (SANA-FE's latency varies by about 0.6 points between runs; E3(a) used five
+    """Sec. 4 (V2, V3, V5) through spikebill.validate (needs `pip install sanafe`; about 7 min) and V6 (2 min).
+    The paper's ranges are maxima over runs and mappings (SANA-FE's latency varies by about 0.6 points between runs; V3 used five
     DVS mappings, this check two), so these numbers are checked as bounds: |error| at most the printed value."""
     import tempfile
     from spikebill import validate
@@ -151,7 +147,7 @@ def validation(workers=None, models=None):
         out["validation.e3a.latency_max_abs_pct"] = max(abs(x["latency_err"]) for x in r) * 100
     if "broadcast" in v:
         out["validation.e5b.outside_20pct_pct"] = v["broadcast"]["criteria"]["share_outside_20pct"] * 100
-    fb = validate.finite_buffer_check(workers=workers or 8)["summary"]        # E23, about 2 min
+    fb = validate.finite_buffer_check(workers=workers or 8)["summary"]        # V6, about 2 min
     for b, r in fb.items():
         out[f"validation.e23.b{b}.within_20pct_pct"] = r["share_within_20pct"] * 100
         out[f"validation.e23.b{b}.worst_pct"] = r["worst"] * 100
@@ -159,7 +155,7 @@ def validation(workers=None, models=None):
 
 
 def mapping_and_split(workers, models=TRANSFORMERS):
-    """Sec. 5 text: greedy (unbalanced) vs balanced mapping (E10 baselines (a)) and the energy split at value (E15)."""
+    """Sec. 6 text: greedy (unbalanced) vs balanced mapping and the energy split at value."""
     out, step_x, energy_x, syn, static = {}, [], [], [], []
     for name in (n for n in TRANSFORMERS if n in models):
         g = zoo.load(name)
@@ -179,7 +175,7 @@ def mapping_and_split(workers, models=TRANSFORMERS):
 
 
 def monte_carlo(workers, models=TRANSFORMERS):
-    """E17: joint uncertainty, 512 log-uniform draws (seed 0) on the value mapping; the six E6-scaled per-event
+    """Joint uncertainty, 512 log-uniform draws (seed 0) on the value mapping; the six calibration-scaled per-event
     energies share one quantile (one calibration scale), every other ranged parameter drawn independently."""
     out = {}
     for name in (n for n in TRANSFORMERS if n in models):
@@ -192,7 +188,7 @@ def monte_carlo(workers, models=TRANSFORMERS):
 
 
 def floor(workers=None, models=TRANSFORMERS):
-    """E16(b): a floor no real mapping reaches: the first-order chip count (every weight stored once), every
+    """A floor no real mapping reaches: the first-order chip count (every weight stored once), every
     parameter at its low end, static energy over the T steps of back-to-back pipelined inferences only."""
     out = {}
     for name in (n for n in TRANSFORMERS if n in models):
@@ -205,7 +201,7 @@ def floor(workers=None, models=TRANSFORMERS):
 
 
 def layer_variants(workers, models=TRANSFORMERS):
-    """Sec. 5 / App. transformers baselines (E10 v5 baselines (b), (c)): attention as AND-gate neurons instead of a
+    """Sec. 6 / App. C baselines: attention as AND-gate neurons instead of a
     co-processor (zoo variant "andgate"; balanced, value) and SDT V2's RepConv as its trained unfused sequence
     (variant "repconv_literal"). Spikingformer's AND-gate graph (3.35e8 neurons) takes about 30 s."""
     out = {}
@@ -231,9 +227,9 @@ def layer_variants(workers, models=TRANSFORMERS):
 
 
 def large_55m(workers, models=None):
-    """E19(b): Meta-SpikeFormer 55M (zoo variant "sdt_v2_31m.55m": SDT V2 widths x 4/3, the 31M rates as an
-    assumption), reference settings, balanced; ranges on the value mapping as in E19; greedy mapping, the first-order
-    estimate, the roofline baseline and every sub-unit firing rate x 0.5 / x 2 (E19 scaled the per-layer rates before building the graph;
+    """SDT V2-55M (Meta-SpikeFormer 55M) (zoo variant "sdt_v2_31m.55m": SDT V2 widths x 4/3, the 31M rates as an
+    assumption), reference settings, balanced; ranges on the value mapping as in the paper; greedy mapping, the first-order
+    estimate, the roofline baseline and every sub-unit firing rate x 0.5 / x 2 (the paper scaled the per-layer rates before building the graph;
     scaling the population rates agrees within 0.02%)."""
     g = zoo.load("sdt_v2_31m", variant="55m")
     sim = Simulator(g, chip=chip(), multicast=SETTINGS["multicast"], static=SETTINGS["static"])
@@ -250,7 +246,7 @@ def large_55m(workers, models=None):
     out.update({"large.sdt_v2_55m.first_order_chips": fo["chips"], "large.sdt_v2_55m.first_order_J": fo["energy_J"],
                 "large.sdt_v2_55m.full_over_first": v["energy_J"] / fo["energy_J"]})
     out["large.sdt_v2_55m.chips_over_first"] = v["chips"] / fo["chips"]
-    rf = rep.roofline()             # per-core / per-link roofline on the same mapping (E19(b) addendum)
+    rf = rep.roofline()             # per-core / per-link roofline on the same mapping
     out.update({"large.sdt_v2_55m.roofline_J": rf["energy_J"], "large.sdt_v2_55m.roofline_ms": rf["latency_s"] * 1e3,
                 "large.sdt_v2_55m.roofline_latency_x": rf["full_latency_s"] / rf["latency_s"],
                 "large.sdt_v2_55m.roofline_energy_low_pct": 100 * (1 - rf["energy_J"] / rf["full_energy_J"])})
@@ -263,10 +259,10 @@ def large_55m(workers, models=None):
 
 
 def placement(workers, models=None):
-    """E20(e) and the E20 calibrated-proxy addendum: a searched placement (`place.search`, seed 0, 40 iterations per
+    """T12 and the calibrated-proxy placement search: a searched placement (`place.search`, seed 0, 40 iterations per
     population) against the graph-order fill on the same partition. SDT V2 31M: balanced partition, non-contiguous
     blocks allowed (split=True), as for the zoo references; Meta-SpikeFormer 55M: contiguous blocks, greedy and
-    balanced partitions; its energy / latency per image after the search, and the factor by which the E19(b) numbers
+    balanced partitions; its energy / latency per image after the search, and the factor by which the SDT V2-55M numbers
     overstate them."""
     out = {}
 
@@ -345,7 +341,7 @@ def main(argv=None):
     rows, bad = compare(got, expected)
     for r in rows:
         print(f"{'ok  ' if r['ok'] else 'FAIL'} {r['id']:<44} {'max' if r.get('kind') == 'max' else 'paper'} {r['paper']:>7}  got {r['got']:>10.4f}  "
-              f"({r['eid']}; {r['where']})")
+              f"({r['where']})")
     print(f"{len(rows) - bad} / {len(rows)} numbers match the paper ({time.time() - t0:.0f} s)")
     os.makedirs(os.path.dirname(a.out), exist_ok=True)
     with open(a.out, "w") as f:

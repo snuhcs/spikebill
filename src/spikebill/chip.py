@@ -45,12 +45,12 @@ REQUIRED = [
 ]
 OPTIONAL = ["t_vhop", "t_vlink", "e_vhop"]
 # Co-processor (e.g. spiking-attention products off the neuro-cores); used only by graphs with coproc_ops. Chips
-# without one get these assumed defaults (E4: near-memory AND/add unit, 0.03 pJ/op, 8 units at 1 op/ns each).
+# without one get these assumed defaults (near-memory AND/add unit, 0.03 pJ/op, 8 units at 1 op/ns each).
 COPROC = {
     "e_coproc_op": dict(value=0.03e-12, low=0.01e-12, high=0.9e-12, unit="J",
-                        source="assumed (E4): near-memory AND/add unit; high end = 45 nm add (Horowitz 2014)"),
+                        source="assumed: near-memory AND/add unit; high end = 45 nm add (Horowitz 2014)"),
     "t_coproc_op": dict(value=0.125e-9, low=0.125e-9, high=1e-9, unit="s",
-                        source="assumed (E4): 8 units at 1 op/ns each; high end = a single unit"),
+                        source="assumed: 8 units at 1 op/ns each; high end = a single unit"),
 }
 UNITS = {"e": "J", "t": "s", "p": "W"}
 DESCRIPTION = {
@@ -187,6 +187,46 @@ class Chip:
             params[k] = dict(params.get(k, {}), value=val, low=lo, high=hi, source="override")
         return replace(self, params=params)
 
+    def with_topology(self, tiles_x, tiles_y, cores_per_tile=None, static_fixed=0.0, barrier="same"):
+        """A hypothetical chip of a different size built from the same cores, tiles and links (design-space
+        exploration; no such chip was measured). Per-core and per-hop parameters are kept. Two rules are
+        assumptions and are stated with every result:
+
+        static power: p_static_chip (value, low, high) is split into a fixed part `static_fixed` (I/O, clocking,
+            embedded processors) and a part proportional to the number of cores, so
+            P' = P x (static_fixed + (1 - static_fixed) x cores' / cores).
+        barrier: "same" keeps the on-chip barrier time; "diameter" scales t_barrier (and the barrier table)
+            with the mesh diameter (tiles_x + tiles_y - 2, at least 1). The multichip barrier is kept.
+        """
+        if not 0.0 <= static_fixed <= 1.0:
+            raise ValueError(f"static_fixed = {static_fixed}, expected 0..1")
+        if barrier not in ("same", "diameter"):
+            raise ValueError(f"barrier = {barrier!r}, expected 'same' or 'diameter'")
+        cpt = self.cores_per_tile if cores_per_tile is None else int(cores_per_tile)
+        if min(tiles_x, tiles_y, cpt) < 1:
+            raise ValueError("tiles_x, tiles_y and cores_per_tile must be >= 1")
+        new = replace(self, tiles_x=int(tiles_x), tiles_y=int(tiles_y), cores_per_tile=cpt)
+        f = static_fixed + (1.0 - static_fixed) * new.cores_per_chip / self.cores_per_chip
+        params = {k: dict(v) for k, v in self.params.items()}
+        tag = f"with_topology {tiles_x}x{tiles_y}x{cpt}"
+        p = params["p_static_chip"]
+        for e in ("value", "low", "high"):
+            if e in p:
+                p[e] = float(p[e]) * f
+        p["source"] = f"{tag}: x{f:.4g} (static_fixed {static_fixed}) of: " + p.get("source", "")
+        bt = dict(self.barrier_table)
+        if barrier == "diameter":
+            d = max(self.tiles_x + self.tiles_y - 2, 1)
+            g = max(new.tiles_x + new.tiles_y - 2, 1) / d
+            p = params["t_barrier"]
+            for e in ("value", "low", "high"):
+                if e in p:
+                    p[e] = float(p[e]) * g
+            p["source"] = f"{tag}: x{g:.4g} (mesh diameter) of: " + p.get("source", "")
+            bt = {k: v * g for k, v in bt.items()}
+        return replace(new, params=params, barrier_table=bt,
+                       version=(self.version + "+" if self.version else "") + f"topo{tiles_x}x{tiles_y}x{cpt}")
+
     def with_core_timing(self, mode):
         """Copy with core_timing "max" (neuron and message sides overlap) or "sum"."""
         return replace(self, core_timing=mode)
@@ -210,7 +250,7 @@ class Chip:
         return replace(self, static_accounting=mode)
 
     def sources(self):
-        """{param: source string} (tag [P]/[C]/[E6]/[L1]/[D]/[A] + document)."""
+        """{param: source string} (tag such as [P] / [C] / [L1] / [D] / [A] + document)."""
         return {k: v.get("source", "") for k, v in self.params.items()}
 
 

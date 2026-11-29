@@ -14,7 +14,7 @@ Per step:
           network  = max(busiest tile link * t_link, busiest chip link * t_chip_hop, busiest vertical link * t_vlink)
                      + longest path latency (planar hops * t_hop + vertical hops * t_vhop)
           step     = max(compute, network) + barrier(used tiles, chips)
-The compute/network overlap and the max over cores make this a bound, not a schedule; E1/H2 test it.
+The compute/network overlap and the max over cores make this a bound, not a schedule; the white paper's validation tests it.
 """
 import math
 
@@ -80,7 +80,7 @@ def core_times(chip, mapping, tr, spikes, active, graph):
     t_neur = (upd * chip["t_neuron_update"] + act * chip["t_neuron_active"] + fired * chip["t_spike_gen"]
               + tr.core_out_msgs * chip["t_spike_out"])
     t_msg = tr.core_in_msgs * chip["t_msg_in"] + tr.core_synop_time
-    # "max": neuron-side and message-side pipelines overlap (SANA-FE's scheduler); "sum": serial (E1 model)
+    # "max": neuron-side and message-side pipelines overlap (SANA-FE's scheduler); "sum": serial (an early version of this model)
     t_core = np.maximum(t_neur, t_msg) if chip.core_timing == "max" else t_neur + t_msg
     return t_core, neurons, act, fired
 
@@ -209,11 +209,11 @@ def first_order(graph, chip, rates=None, steps=None, execution="pipelined"):
 
 def roofline(graph, chip, mapping, spikes, active, chip_steps=1, coproc=True):
     """Floorline-style per-core / per-link roofline with the same parameters and the same mapping (a stronger baseline
-    than `first_order`; E17): step = max(slowest core, link roofs, co-processor) + barrier, where the link roofs spread
+    than `first_order`): step = max(slowest core, link roofs, co-processor) + barrier, where the link roofs spread
     the step's on-chip hops uniformly over all tile links and its chip-to-chip hops over all chip links (no routing,
     no hot spots, no path latency). Dynamic energy is the full model's; static energy follows the roofline step.
     spikes / active: {pop: count per chip step} (as `Simulator._activity` returns). coproc=False drops the co-processor
-    roof (E17's definition). Returns per-inference energy / latency, the binding roof, and the full model's values on
+    roof (the white paper's definition). Returns per-inference energy / latency, the binding roof, and the full model's values on
     the same mapping for comparison: the roofline matches the full model while a core binds and misses link hot spots
     (Meta-SpikeFormer 55M on 506 chips: 3.2x low in latency, 34% in energy)."""
     from . import compiled

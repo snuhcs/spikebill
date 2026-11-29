@@ -137,7 +137,9 @@ step in `.npz` or `.json`, gives the power of every step (`--trace`, `Simulator.
 
 **Chips.** Shipped parameter files: `loihi1` (calibrated against the event-level simulator SANA-FE), `loihi2`, and
 `loihi2_3d` (four Loihi 2 dies stacked in 3D). A new chip is a YAML file that gives every parameter a value, a range
-and a source ([`docs/chips.md`](docs/chips.md)); `--chip my_chip.yaml` uses it.
+and a source ([`docs/chips.md`](docs/chips.md)); `--chip my_chip.yaml` uses it. `spikebill --benchmark --chip
+my_chip.yaml` scores the chip on every zoo model at the reference settings and prints its energy, latency and EDP
+next to the shipped Loihi 2 estimates.
 
 The cost model describes chips of the Loihi type: cores in a 2D or 3D mesh, synaptic weights stored at the
 destination core, and a global time step. It does not estimate GPUs or other non-spiking accelerators, and it does
@@ -207,26 +209,31 @@ spread in a paper, `--paper-block latex` with `--spread` (or `spikebill.spread_b
 
 The estimates are checked against simulators; no Loihi 2 or multi-chip measurement has been reproduced yet.
 
-- Against the event-level simulator SANA-FE on held-out Loihi 1 workloads, energy is within 0.2% and latency within
-  6.2%.
-- Against a packet-level network simulation, the network term of SpikeGPT on 13 chips is within 8% (unicast and
-  tree multicast, three random seeds), and chip-broadcast steps on 1-57 chips are within 17%. With finite router
-  queues of 16 flits per link, 78% of steps are within 20%; with 4 flits, only 57% are, and the model is optimistic.
-- Loihi 2 energies per event are not public. SpikeBill uses Loihi 1 values scaled by one factor fitted to published
-  Loihi 2 measurements (0.33-1.0). A second published Loihi 2 workload draws 11-22 times more power than predicted;
-  the likely cause, I/O and embedded processors that the model leaves out, is untested.
+- Against the event-level simulator SANA-FE on eight held-out Loihi 1 configurations, energy is within 0.25% and
+  latency within 6.2%.
+- Against a packet-level network simulation, the network term is within 20% on every sampled step of DVS traffic
+  and of chip broadcast, and on 45 of 54 synthetic-traffic steps (the 9 outside are at light load). On SpikeGPT on
+  13 chips it is within 8%. The term assumes infinite router buffers: with 16-flit queues 78% of steps are within
+  20%, with 4-flit queues only 57%, so do not use it for queues shorter than 16 flits. Against the cycle-level
+  simulator BookSim2, 30 of 36 configurations are within 20% with two virtual channels per router, 15 of 36 with one.
+- Loihi 2 energies per event are not public. SpikeBill scales the Loihi 1 values by one factor fitted to the
+  on-chip counters of a published PilotNet run (0.65, range 0.33-1.0). A second workload (an LCA network) gives a
+  factor within 15% of it. A third, Intel's N-DNS audio denoiser, draws 11-22 times more power than predicted.
 - Attention products run either as neurons or on a co-processor whose parameters are assumed; the report states
   which.
 
-`spikebill-validate` reruns these checks against their pre-registered pass criteria.
-`python examples/reproduce_paper.py` recomputes 112 numbers of the white paper and compares each with the printed
-value (about 3 minutes).
+`spikebill-validate` reruns the SANA-FE and packet-level checks against their pre-registered pass criteria.
+`python examples/reproduce_paper.py` recomputes 98 numbers of the white paper (109 with `--validate`) and compares
+each with the printed value (about 3 minutes).
 
 ## Documentation
 
 - [`docs/api.md`](docs/api.md): the Python API and the command line.
 - [`docs/cost_model.md`](docs/cost_model.md): the cost model, its equations and its limits.
-- [`docs/chips.md`](docs/chips.md): chip parameters, their sources, and how to add a chip.
+- [`docs/chips.md`](docs/chips.md): chip parameters, their sources, how to add a chip, and how to try other chip
+  sizes built from the same cores (`chip.with_topology`), and how to score a chip on the zoo (`--benchmark`).
+- [`docs/zoo.md`](docs/zoo.md): datasheet of the shipped models (sources of the rates, conventions, reference
+  estimates).
 - [`docs/reporting.md`](docs/reporting.md): what to report with an estimate.
 
 ## Citing
@@ -239,7 +246,7 @@ Until the white paper appears, please cite the software. GitHub shows the same e
   author  = {Oh, Hyunseok and Lee, Youngki},
   title   = {{SpikeBill}: energy, latency and chip count of spiking neural networks on neuromorphic chip systems},
   year    = {2026},
-  version = {0.2.0},
+  version = {0.2.1},
   url     = {https://github.com/snuhcs/spikebill},
   license = {Apache-2.0}
 }

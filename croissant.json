@@ -1,0 +1,268 @@
+{
+ "@context": {
+  "@language": "en",
+  "@vocab": "https://schema.org/",
+  "cr": "http://mlcommons.org/croissant/",
+  "rai": "http://mlcommons.org/croissant/RAI/",
+  "dct": "http://purl.org/dc/terms/",
+  "sc": "https://schema.org/",
+  "conformsTo": "dct:conformsTo",
+  "citeAs": "cr:citeAs",
+  "fileObject": "cr:fileObject",
+  "fileSet": "cr:fileSet",
+  "recordSet": "cr:recordSet",
+  "field": "cr:field",
+  "source": "cr:source",
+  "extract": "cr:extract",
+  "jsonPath": "cr:jsonPath",
+  "dataType": {
+   "@id": "cr:dataType",
+   "@type": "@vocab"
+  },
+  "includes": "cr:includes",
+  "column": "cr:column",
+  "examples": {
+   "@id": "cr:examples",
+   "@type": "@json"
+  },
+  "format": "cr:format",
+  "fileProperty": "cr:fileProperty",
+  "separator": "cr:separator",
+  "references": "cr:references",
+  "regex": "cr:regex",
+  "path": "cr:path",
+  "replace": "cr:replace",
+  "key": "cr:key",
+  "parentField": "cr:parentField",
+  "equivalentProperty": "cr:equivalentProperty",
+  "data": {
+   "@id": "cr:data",
+   "@type": "@json"
+  },
+  "samplingRate": "cr:samplingRate",
+  "isLiveDataset": "cr:isLiveDataset",
+  "transform": "cr:transform",
+  "md5": "cr:md5",
+  "repeated": "cr:repeated",
+  "subField": "cr:subField",
+  "excludes": "cr:excludes"
+ },
+ "@type": "sc:Dataset",
+ "conformsTo": "http://mlcommons.org/croissant/1.0",
+ "name": "SpikeBill",
+ "description": "Model graphs of spiking neural networks (structure and firing rates only) and neuromorphic chip parameter files with sourced ranges, released with the SpikeBill cost simulator.",
+ "license": "https://www.apache.org/licenses/LICENSE-2.0",
+ "url": "https://github.com/snuhcs/spikebill",
+ "version": "0.2.1",
+ "citeAs": "See CITATION.cff in the repository.",
+ "rai:dataCollection": "Graphs were derived from the cited papers' published architectures and per-layer firing rates, or traced from public checkpoints; chip parameters come from cited publications, calibrated values, or labelled assumptions.",
+ "rai:personalSensitiveInformation": "None. The files contain no personal data, no model weights and no input data.",
+ "rai:dataLimitations": "Firing rates are per-layer means; chip parameters for Loihi 2 per-event energies are not public and are scaled from Loihi 1 (see docs/chips.md).",
+ "distribution": [
+  {
+   "@type": "cr:FileObject",
+   "@id": "spikebill/zoo/sdt_v1_8_512.andgate.json",
+   "name": "spikebill/zoo/sdt_v1_8_512.andgate.json",
+   "description": "Model graph: populations (name, size, firing rate) and projections (kind, fan-out, weight bits). No weights, no input data.",
+   "contentUrl": "spikebill/zoo/sdt_v1_8_512.andgate.json",
+   "encodingFormat": "application/json",
+   "sha256": "714fe01157f08c5768d71046012d906e151655d921b67b1282271ca354f9de34"
+  },
+  {
+   "@type": "cr:FileObject",
+   "@id": "spikebill/zoo/sdt_v1_8_512.json",
+   "name": "spikebill/zoo/sdt_v1_8_512.json",
+   "description": "Model graph: populations (name, size, firing rate) and projections (kind, fan-out, weight bits). No weights, no input data.",
+   "contentUrl": "spikebill/zoo/sdt_v1_8_512.json",
+   "encodingFormat": "application/json",
+   "sha256": "c1b361a95df705c58cc5d4eb0cc082707f0dd746b8b086e2402b728331237428"
+  },
+  {
+   "@type": "cr:FileObject",
+   "@id": "spikebill/zoo/sdt_v2_31m.55m.json",
+   "name": "spikebill/zoo/sdt_v2_31m.55m.json",
+   "description": "Model graph: populations (name, size, firing rate) and projections (kind, fan-out, weight bits). No weights, no input data.",
+   "contentUrl": "spikebill/zoo/sdt_v2_31m.55m.json",
+   "encodingFormat": "application/json",
+   "sha256": "bd77701f7c4e8b89d25aea966d6e6886b7944b00e0f51bc4a70ff318b2a7ed11"
+  },
+  {
+   "@type": "cr:FileObject",
+   "@id": "spikebill/zoo/sdt_v2_31m.andgate.json",
+   "name": "spikebill/zoo/sdt_v2_31m.andgate.json",
+   "description": "Model graph: populations (name, size, firing rate) and projections (kind, fan-out, weight bits). No weights, no input data.",
+   "contentUrl": "spikebill/zoo/sdt_v2_31m.andgate.json",
+   "encodingFormat": "application/json",
+   "sha256": "78c47041da9433adbe3fcf5797a690f524532258fbf4470000306b2fc1c2566a"
+  },
+  {
+   "@type": "cr:FileObject",
+   "@id": "spikebill/zoo/sdt_v2_31m.json",
+   "name": "spikebill/zoo/sdt_v2_31m.json",
+   "description": "Model graph: populations (name, size, firing rate) and projections (kind, fan-out, weight bits). No weights, no input data.",
+   "contentUrl": "spikebill/zoo/sdt_v2_31m.json",
+   "encodingFormat": "application/json",
+   "sha256": "7d8ecdc3421d9c565ab470474027dd2daa353e2d71adc9fc46d3eb175e337b1b"
+  },
+  {
+   "@type": "cr:FileObject",
+   "@id": "spikebill/zoo/sdt_v2_31m.repconv_literal.json",
+   "name": "spikebill/zoo/sdt_v2_31m.repconv_literal.json",
+   "description": "Model graph: populations (name, size, firing rate) and projections (kind, fan-out, weight bits). No weights, no input data.",
+   "contentUrl": "spikebill/zoo/sdt_v2_31m.repconv_literal.json",
+   "encodingFormat": "application/json",
+   "sha256": "64259b02954fc289c55ba5b33903c798f321469b40eb85e85119cb89df268e1f"
+  },
+  {
+   "@type": "cr:FileObject",
+   "@id": "spikebill/zoo/spikegpt_216m.json",
+   "name": "spikebill/zoo/spikegpt_216m.json",
+   "description": "Model graph: populations (name, size, firing rate) and projections (kind, fan-out, weight bits). No weights, no input data.",
+   "contentUrl": "spikebill/zoo/spikegpt_216m.json",
+   "encodingFormat": "application/json",
+   "sha256": "ed8b094e4200a064fce1ac3a24be253e94d1766efb5a8dca66fa93bd0b40b038"
+  },
+  {
+   "@type": "cr:FileObject",
+   "@id": "spikebill/zoo/spikingformer_8_512.andgate.json",
+   "name": "spikebill/zoo/spikingformer_8_512.andgate.json",
+   "description": "Model graph: populations (name, size, firing rate) and projections (kind, fan-out, weight bits). No weights, no input data.",
+   "contentUrl": "spikebill/zoo/spikingformer_8_512.andgate.json",
+   "encodingFormat": "application/json",
+   "sha256": "1098e4d319b3ea42a9916102d058b372c9f07da595273d6ed4c53febe8da4457"
+  },
+  {
+   "@type": "cr:FileObject",
+   "@id": "spikebill/zoo/spikingformer_8_512.json",
+   "name": "spikebill/zoo/spikingformer_8_512.json",
+   "description": "Model graph: populations (name, size, firing rate) and projections (kind, fan-out, weight bits). No weights, no input data.",
+   "contentUrl": "spikebill/zoo/spikingformer_8_512.json",
+   "encodingFormat": "application/json",
+   "sha256": "c24227874e0cf832137c277bfbe0eb74ee4d32f052a737bc87ce4fd21dcd97ea"
+  },
+  {
+   "@type": "cr:FileObject",
+   "@id": "spikebill/chips/loihi1.yaml",
+   "name": "spikebill/chips/loihi1.yaml",
+   "description": "Chip file: topology and per-parameter value / low / high with unit and source tag.",
+   "contentUrl": "spikebill/chips/loihi1.yaml",
+   "encodingFormat": "application/x-yaml",
+   "sha256": "b54c8be11e8c28ce1088ded13c3ff93db14b7bd68e94f39a63536412a54b3457"
+  },
+  {
+   "@type": "cr:FileObject",
+   "@id": "spikebill/chips/loihi2.yaml",
+   "name": "spikebill/chips/loihi2.yaml",
+   "description": "Chip file: topology and per-parameter value / low / high with unit and source tag.",
+   "contentUrl": "spikebill/chips/loihi2.yaml",
+   "encodingFormat": "application/x-yaml",
+   "sha256": "f4a6bc01db05929e6b2168a8d58c5d32c30fc4881df8ef5c1bfeb3f4cb71afa6"
+  },
+  {
+   "@type": "cr:FileObject",
+   "@id": "spikebill/chips/loihi2_3d.yaml",
+   "name": "spikebill/chips/loihi2_3d.yaml",
+   "description": "Chip file: topology and per-parameter value / low / high with unit and source tag.",
+   "contentUrl": "spikebill/chips/loihi2_3d.yaml",
+   "encodingFormat": "application/x-yaml",
+   "sha256": "4bda4940090f1d9793539f08231c4c03ac6288382c3bb934511b08d5f854533e"
+  },
+  {
+   "@type": "cr:FileObject",
+   "@id": "spikebill/chips/toy.yaml",
+   "name": "spikebill/chips/toy.yaml",
+   "description": "Chip file: topology and per-parameter value / low / high with unit and source tag.",
+   "contentUrl": "spikebill/chips/toy.yaml",
+   "encodingFormat": "application/x-yaml",
+   "sha256": "8163d5979940d2e092c6314dace15fcf9b57c9f562c2102fe759cb46bd1d66c8"
+  },
+  {
+   "@type": "cr:FileObject",
+   "@id": "spikebill/chips/toy3d.yaml",
+   "name": "spikebill/chips/toy3d.yaml",
+   "description": "Chip file: topology and per-parameter value / low / high with unit and source tag.",
+   "contentUrl": "spikebill/chips/toy3d.yaml",
+   "encodingFormat": "application/x-yaml",
+   "sha256": "778252ce8eb02273e3c920f49eb3808530e52a015621420cdb38b7c6bb3502f9"
+  },
+  {
+   "@type": "cr:FileObject",
+   "@id": "spikebill/zoo/reference.json",
+   "name": "spikebill/zoo/reference.json",
+   "description": "Reference estimates (chips, energy, latency, split) of the base zoo models at value / low / high.",
+   "contentUrl": "spikebill/zoo/reference.json",
+   "encodingFormat": "application/json",
+   "sha256": "570b02b9f08a5b456d70594d1b0e1b40e7188b0677adae7b0f333306e006d022"
+  },
+  {
+   "@type": "cr:FileObject",
+   "@id": "examples/expected/paper_numbers.json",
+   "name": "examples/expected/paper_numbers.json",
+   "description": "Numbers printed in the white paper with their locations, checked by examples/reproduce_paper.py.",
+   "contentUrl": "examples/expected/paper_numbers.json",
+   "encodingFormat": "application/json",
+   "sha256": "5f4abde69c4de3555f64ac49668f6c7ed42c9dd5e047b6640f4ac7054006198a"
+  },
+  {
+   "@type": "cr:FileSet",
+   "@id": "zoo-graphs",
+   "name": "zoo-graphs",
+   "encodingFormat": "application/json",
+   "includes": "spikebill/zoo/*.json",
+   "excludes": "spikebill/zoo/reference.json"
+  }
+ ],
+ "recordSet": [
+  {
+   "@type": "cr:RecordSet",
+   "@id": "populations",
+   "name": "populations",
+   "description": "One record per neuron population of a zoo graph.",
+   "field": [
+    {
+     "@type": "cr:Field",
+     "@id": "populations/name",
+     "name": "name",
+     "dataType": "sc:Text",
+     "source": {
+      "fileSet": {
+       "@id": "zoo-graphs"
+      },
+      "extract": {
+       "jsonPath": "$.populations[*].name"
+      }
+     }
+    },
+    {
+     "@type": "cr:Field",
+     "@id": "populations/size",
+     "name": "size",
+     "dataType": "sc:Integer",
+     "source": {
+      "fileSet": {
+       "@id": "zoo-graphs"
+      },
+      "extract": {
+       "jsonPath": "$.populations[*].size"
+      }
+     }
+    },
+    {
+     "@type": "cr:Field",
+     "@id": "populations/rate",
+     "name": "rate",
+     "dataType": "sc:Float",
+     "source": {
+      "fileSet": {
+       "@id": "zoo-graphs"
+      },
+      "extract": {
+       "jsonPath": "$.populations[*].rate"
+      }
+     }
+    }
+   ]
+  }
+ ],
+ "datePublished": "2026-11-29"
+}

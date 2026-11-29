@@ -36,9 +36,9 @@ $$ n \le \texttt{max\_neurons}, \qquad \mathrm{mem}_p(n) \le \texttt{syn\_mem\_b
   searched (spectral order, simulated annealing on a traffic x distance proxy with a busiest-cut time term, each
   candidate checked with the full model); with balancing, for every balancer candidate. It matters where the
   network is a large share of the step: on Meta-SpikeFormer 55M (506 chips, network-bound) it cuts EDP by 36-38%
-  (E20), on the compute-bound zoo transformers by 0%.
+  (T13), on the compute-bound zoo transformers by 0%.
   `place="split"` also lets a population occupy non-contiguous blocks (full-model hill climb): a further -16% EDP
-  on SDT V2, -6% on Meta-SpikeFormer 55M, ~0% on compute-bound cases (E20(d)).
+  on SDT V2, -6% on Meta-SpikeFormer 55M, ~0% on compute-bound cases (T11).
 - Load balancing (`spikebill.balance`, on by default in `Simulator.run`) caps neurons per core for the populations on
   the critical path, trading more cores (static power, longer paths) against shorter per-core time; it searches
   caps per population for the best energy x delay (or energy, or latency). The per-core time targets run in 16
@@ -83,7 +83,7 @@ the link difference arrays ($6 (W+1)(H+1)(Z+1)$ for a $W \times H \times Z$ tile
 - `evaluate` (per chip step, batched over steps): sparse mat-vecs, $O(\text{nnz})$, plus one cumulative sum over the
   link mesh, $O(N_d)$, for the busiest links. No term grows with messages x hops.
 - Measured on one machine: compile 0.08-0.13 s for the zoo models (164-189 chips, unicast or tree); evaluate
-  2.2-8.8 ms per step up to 1406 chips (E9 v5).
+  2.2-8.8 ms per step up to 1406 chips.
 
 From the routes, per step: messages $M$, planar tile hops $h$, of which chip-boundary crossings $h_c$, vertical
 hops $h_v$; per core $c$: messages sent $M^{out}_c$, received $M^{in}_c$, synaptic events $Y_c$; the busiest
@@ -130,7 +130,7 @@ $$ t_{step} = \max(t_{compute}, t_{network}, t_{cop}) + t_{barrier}(\text{tiles 
 
 $t_{barrier}$ comes from a table indexed by the number of tiles used (single chip) or `t_barrier_multichip`.
 The overlap of compute and network and the max over cores make $t_{step}$ a bound on a step, not a schedule.
-E1b (event-level, SANA-FE) and E5 (packet-level NoC simulation) measure how tight it is.
+V2 (event-level, SANA-FE) and V4 (packet-level NoC simulation) measure how tight it is.
 
 ## 6. Per inference
 
@@ -160,16 +160,16 @@ and published numbers should too.
 
 ## 9. What the model does not include
 
-- Contention dynamics inside a step (queueing, back-pressure) beyond the busiest-link bound: E5 compares with a
+- Contention dynamics inside a step (queueing, back-pressure) beyond the busiest-link bound: V4 compares with a
   packet-level simulation (within 1% at multi-chip scale; at light load the model over-estimates by 16-31%
   because it adds the longest path latency in series with the busiest link). Infinite buffers in both. With
-  finite link queues (E23, `packetsim.simulate_finite`) the model stays within 20% on >= 75% of the E5 steps down
+  finite link queues (V6, `packetsim.simulate_finite`) the model stays within 20% on >= 75% of the V4 steps down
   to 16-flit queues; at 4 flits it under-estimates bisection-heavy traffic by up to 59% (head-of-line blocking).
 - Spike-count fluctuations: core loads use mean counts (max of expectations). Under independent Binomial spikes
-  the expected step is within 1% on the reported cases (E22), but the compute term of cores holding a few neurons
+  the expected step is within 1% on the reported cases (T2), but the compute term of cores holding a few neurons
   of a busy sender can be several times its mean-count value (on the zoo transformers it stays within 3%). `run(spike_variance="binomial")` replaces the compute term by its
-  expectation (analytic, within 0.5% of the Monte Carlo, E22(b)); network fluctuation stays at mean counts.
-- Host I/O, embedded processors (Loihi's x86 cores), input encoding and off-chip memory: E6 shows these can
+  expectation (analytic, within 0.5% of the Monte Carlo, T3); network fluctuation stays at mean counts.
+- Host I/O, embedded processors (Loihi's x86 cores), input encoding and off-chip memory: V8 shows these can
   dominate a real Loihi 2 workload (11-22x under-prediction on an I/O-bound task).
 - Learning rules, dendritic compartments, delays beyond one step per layer.
 - Non-spiking operations (softmax, normalisation, smooth activations, exp). `from_torch` lists them with element
@@ -179,16 +179,20 @@ and published numbers should too.
 
 ## 10. Validation summary
 
-| check | reference | result | E-ID |
-|---|---|---|---|
-| energy / latency, Loihi 1 | SANA-FE event-level simulator, held-out configurations | energy within 0.2%, latency within 6% | E1b |
-| activity in chip semantics | SANA-FE spike trace | spike-exact | E3 |
-| network term, `chip_broadcast` | packet-level NoC simulator (`packetsim.simulate_step`), 1-57 chips | 22 steps all within 20% (max 17%, sampling noise at light load); none / tree on the same steps within 17% | E5b |
-| network term, real model | packet level, zoo:spikegpt_216m (13 chips, unicast / tree, 3 seeds) | -7.9% to +7.7% | E19 / validate check 4 |
-| network term, finite buffers | `packetsim.simulate_finite` (credit back-pressure), E5 workload B | within 20% on >= 75% of steps for >= 16-flit queues; up to -59% at 4 flits | E23 |
-| busiest core, stochastic spikes | Binomial per-core spikes vs mean counts, 5 models | expected step within 0.9% | E22 |
-| Loihi 2 energies | one silicon workload (calibration), one held out | calibration s = 0.33-0.65; held-out I/O-bound task 11-22x under | E6 |
+The last column gives the test's ID in the white paper's table of pre-registered tests (V: validation, C: case
+studies, T: tool).
 
-`python -m spikebill.validate` reruns six checks: E1b (SANA-FE), E5 workload B, and, without `--quick`, E5b
-(chip_broadcast), the SpikeGPT packet check, E5 workload A (DVS packets) and E3(a) (funcsim vs SANA-FE), and prints
-pass / fail against their criteria (the E1b check needs `pip install sanafe==2.2.9`). Numbers: the white paper.
+| check | reference | result | test |
+|---|---|---|---|
+| energy / latency, Loihi 1 | SANA-FE event-level simulator, held-out configurations | energy within 0.25%, latency within 6.2% | V2 |
+| activity in chip semantics | SANA-FE spike trace | spike-exact | C6 |
+| network term, `chip_broadcast` | packet-level NoC simulator (`packetsim.simulate_step`), 1-57 chips | 22 steps all within 20% (max 17%, sampling noise at light load); none / tree on the same steps within 17% | V5 |
+| network term, real model | packet level, zoo:spikegpt_216m (13 chips, unicast / tree, 3 seeds) | -7.9% to +7.7% | validate check 4 |
+| network term, finite buffers | `packetsim.simulate_finite` (credit back-pressure), V4 workload B | within 20% on >= 75% of steps for >= 16-flit queues; up to -59% at 4 flits | V6 |
+| busiest core, stochastic spikes | Binomial per-core spikes vs mean counts, 5 models | expected step within 0.9% | T2 |
+| network term, cycle-level router | BookSim2, k x k mesh (k = 8-32), 4 traffic patterns, 3 loads | 30 / 36 configurations within 20% with 2 virtual channels (chosen after the first runs); 15 / 36 with 1 | V7 |
+| Loihi 2 energies | published Loihi 2 workloads: PilotNet-LIF (counters), LCA (activity from the paper's text), N-DNS | one scale s fits PilotNet (0.64) and LCA (0.56) within 15%; leave-one-out fails on N-DNS (11-22x under; its published static/dynamic split is not whole-chip) | V8-V10 |
+
+`python -m spikebill.validate` reruns six checks: V2 (SANA-FE), V4 workload B, and, without `--quick`, V5
+(chip_broadcast), the SpikeGPT packet check, V4 workload A (DVS packets) and V3 (funcsim vs SANA-FE), and prints
+pass / fail against their criteria (the V2 check needs `pip install sanafe==2.2.9`). Numbers: the white paper.

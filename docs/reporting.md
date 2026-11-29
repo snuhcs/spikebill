@@ -4,7 +4,7 @@ Most spiking-network papers report energy as synaptic operations x 0.9 pJ (and M
 arithmetic energies of Horowitz (ISSCC 2014). That number leaves out reading the weight from memory, updating every
 neuron every step, moving spikes between cores and chips, and the static power of every chip the model needs; on
 Loihi-class hardware these make the deployed cost 17-178x larger for published spiking transformers
-(white paper, experiment E10). This page proposes what to report instead, and how to get it in a few lines.
+(the white paper's transformer case study). This page proposes what to report instead, and how to get it in a few lines.
 
 ## Minimal recipe
 

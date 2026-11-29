@@ -9,9 +9,9 @@
 Each graph carries the paper's own per-layer firing rates (no re-simulation) and `meta`: the paper, where the
 rates come from, the paper's 45 nm op-count energy (`claim_mJ`) and the graph conventions. Attention products
 run on a co-processor (`attention="coproc"`, the reference variant) or are dropped (`attention="excluded"`:
-co-processor work removed, the attention output stays a spike source; a lower bound). How the graphs were built:
-the white paper's experiment E4 (E4, E4b; findings E4, E10, E17). spikegpt_216m: a spiking language
-model whose rates we measured on its public checkpoint (E19; the white paper's experiment E19), no paper claim.
+co-processor work removed, the attention output stays a spike source; a lower bound). How the graphs were built: the white
+paper's appendix on the transformer graphs. spikegpt_216m: a spiking language model whose rates we measured on its
+public checkpoint, no paper claim.
 
 Reference settings: chip `loihi2` (the shipped file's version is recorded), tree multicast, static accounting
 "chip", pipelined execution (T + depth chip steps), balanced mapping (objective edp), value / low / high corners.
@@ -24,7 +24,7 @@ Variants (the white paper's Sec. 5 baselines; no reference estimate shipped): `v
 `load(name, variant="andgate")` (or `attention="andgate"`) gives the graph with attention built from AND-gate neurons
 for the three transformers, `load("sdt_v2_31m", variant="repconv_literal")` keeps the RepConv branches unfused, and
 `load("sdt_v2_31m", variant="55m")` is Meta-SpikeFormer 55M (widths x 4/3, the 31M rates as an assumption, no paper
-estimate; E19(b)).
+estimate).
 """
 import json
 import os
@@ -116,3 +116,101 @@ def compute_reference(name, workers=1):
                           split=r["split"],
                           ratio_to_claim=(r["energy_J"] * 1e3 / claim) if claim else None)
     return out
+
+
+def benchmark(chip, models=None, workers=1, ranges=False):
+    """Score a chip on the zoo: every model (or `models`) at `REFERENCE_SETTINGS` with only the chip replaced, next to
+    the shipped Loihi 2 reference. chip: a name, a YAML path or a `Chip`. Returns one dict per model with chips, cores,
+    energy_J, latency_s, edp_Js (energy x latency) and the ratios to the reference (energy, latency, EDP); with
+    ranges=True also the low / high energy and latency over the chip's parameter ranges. Rates are the zoo's mean
+    rates, so the score compares chips on the same activity; it is not a measurement of either chip."""
+    from ..api import Simulator
+    s = REFERENCE_SETTINGS
+    rows = []
+    for name in (models or names()):
+        sim = Simulator(load(name), chip=chip, multicast=s["multicast"], static=s["static"])
+        rep = sim.run(execution=s["execution"], balance=s["balance"], objective=s["objective"], ranges=ranges,
+                      workers=workers)
+        v, ref = rep.results["value"], reference(name)["value"]
+        row = dict(model=name, chip_version=sim.chip.version, chips=v["chips"], cores=v["cores"],
+                   energy_J=v["energy_J"], latency_s=v["latency_s"], edp_Js=v["energy_J"] * v["latency_s"],
+                   energy_vs_ref=v["energy_J"] / ref["energy_J"], latency_vs_ref=v["latency_s"] / ref["latency_s"],
+                   edp_vs_ref=v["energy_J"] * v["latency_s"] / (ref["energy_J"] * ref["latency_s"]))
+        if ranges:
+            for which in ("low", "high"):
+                row[f"energy_J_{which}"] = rep.results[which]["energy_J"]
+                row[f"latency_s_{which}"] = rep.results[which]["latency_s"]
+        rows.append(row)
+    return rows
+
+
+def benchmark_table(rows):
+    """Markdown table of `benchmark()` rows (the format to report a chip score in)."""
+    ref = REFERENCE_SETTINGS["chip"]
+    out = [f"| model | chips | energy (mJ) | latency (ms) | energy / {ref} | latency / {ref} | EDP / {ref} |",
+           "|---|---|---|---|---|---|---|"]
+    for r in rows:
+        e, l = f"{r['energy_J'] * 1e3:.4g}", f"{r['latency_s'] * 1e3:.4g}"
+        if "energy_J_low" in r:
+            e += f" ({r['energy_J_low'] * 1e3:.3g}-{r['energy_J_high'] * 1e3:.3g})"
+            l += f" ({r['latency_s_low'] * 1e3:.3g}-{r['latency_s_high'] * 1e3:.3g})"
+        out.append(f"| {r['model']} | {r['chips']} | {e} | {l} | {r['energy_vs_ref']:.3f} | {r['latency_vs_ref']:.3f} "
+                   f"| {r['edp_vs_ref']:.3f} |")
+    versions = sorted({r["chip_version"] for r in rows})
+    out.append("")
+    out.append(f"Chip version {', '.join(versions)}; settings {', '.join(f'{k}={v}' for k, v in REFERENCE_SETTINGS.items() if k != 'chip')}; "
+               f"zoo mean rates; reference: shipped {ref} estimates (zoo/reference.json).")
+    return "\n".join(out)
+
+
+def _public(text):
+    """Text of a meta field without repository-internal pointers (experiment folders, experiment IDs)."""
+    import re
+    text = re.sub(r"\s*\(code/[^)]*\)", "", text or "")   # repository paths
+    text = re.sub(r";\s*E\d+[a-z]? in the simulator repo", "", text)
+    text = re.sub(r"\s*White paper E\d+[a-z]?(\([a-z]\))?\.", "", text)
+    text = text.replace(" (claim_mJ None)", "")
+    return text.strip()
+
+
+def datasheet():
+    """Markdown datasheet of the shipped models (docs/zoo.md): for each model the source paper, task and input,
+    where the firing rates come from, graph size, the paper's own energy estimate and its convention, the
+    modelling conventions, the shipped variants and the reference estimate. No weights or input data are shipped."""
+    refs = reference()
+    out = ["# Model zoo datasheet", "",
+           "Generated by `spikebill.zoo.datasheet()`; do not edit by hand. Each model is a graph of neuron populations "
+           "(name, size, firing rate) and projections (kind, fan-out, weight bits). The files hold no weights and "
+           "no input data. Rates are per-layer means over the time steps of one inference, from the source named "
+           "below. Reference estimates use `zoo.REFERENCE_SETTINGS` "
+           f"({', '.join(f'{k}={v}' for k, v in REFERENCE_SETTINGS.items())}).", ""]
+    for name in names():
+        m = info(name)
+        g = _raw(name)
+        n_neurons = sum(int(p["size"]) for p in g["populations"])
+        out += [f"## `{name}`", "",
+                "| field | |", "|---|---|",
+                f"| model | {m.get('model', name)} |",
+                f"| source paper | {m.get('paper', '-')} |",
+                f"| time steps per inference | {g['steps_per_inference']} |"]
+        if m.get("unit"):
+            out.append(f"| unit of one inference | {m['unit']} |")
+        out += [f"| firing rates from | {_public(m.get('rates'))} |",
+                f"| graph size | {len(g['populations'])} populations ({n_neurons:,} neurons), "
+                f"{len(g['projections'])} projections |"]
+        claim = m.get("claim_mJ")
+        out.append(f"| paper's own energy estimate | " + (f"{claim} mJ, {m.get('claim_convention', '')}" if claim
+                                                         else _public(m.get("claim_convention")) or "none") + " |")
+        out.append(f"| conventions | {_public(m.get('conventions'))} |")
+        for v in variants(name):
+            note = _public(info(name, v).get("variant_note", ""))
+            out.append(f"| variant `{v}` | {note} |")
+        r = refs.get(name)
+        if r:
+            val, lo, hi = r["value"], r.get("low", {}), r.get("high", {})
+            out.append(f"| reference estimate ({r['settings']['chip']} v{r['chip_version']}) | "
+                       f"{val['chips']} chips, {val['energy_J'] * 1e3:.4g} mJ "
+                       f"(low-high {lo.get('energy_J', float('nan')) * 1e3:.4g}-{hi.get('energy_J', float('nan')) * 1e3:.4g}), "
+                       f"{val['latency_s'] * 1e3:.4g} ms per inference |")
+        out.append("")
+    return "\n".join(out)

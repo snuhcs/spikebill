@@ -160,6 +160,8 @@ def main(argv=None):
     p.add_argument("--chip", default="loihi2", help="chip name (spikebill/chips/*.yaml) or a YAML path")
     p.add_argument("--list-chips", action="store_true")
     p.add_argument("--list-zoo", action="store_true", help="list the model zoo (use as MODEL: zoo:<name>)")
+    p.add_argument("--benchmark", action="store_true", help="score --chip on every zoo model at the reference settings, "
+                   "next to the shipped Loihi 2 reference (Markdown table; with --range, parameter ranges; --json rows)")
     p.add_argument("--describe", action="store_true", help="print the chip's parameters (value, range, source)")
     p.add_argument("--rates")
     p.add_argument("--rate", type=float)
@@ -201,7 +203,7 @@ def main(argv=None):
                    "prints p5 / p50 / p95 / mean energy and latency and the cost at the mean rates")
     p.add_argument("--map-rates", default="mean", metavar="mean|Q",
                    help="with --spread: map at the mean rates (default) or at the per-population Q-th percentile "
-                        "(e.g. 95: tail-aware, E28)")
+                        "(e.g. 95: tail-aware)")
     p.add_argument("--spread-html", help="with --spread: HTML histograms of per-input energy and latency")
     p.add_argument("--spread-csv", help="with --spread: per-input energy and latency as CSV")
     a = p.parse_args(argv)
@@ -221,6 +223,14 @@ def main(argv=None):
                   f"reference {r['energy_J'] * 1e3:.0f} mJ on {r['chips']} chips" + (f" ({m['unit']})" if m.get("unit") else "")
                   + "".join(f"; variant zoo:{n}.{v}" for v in zoo.variants(n)))
         return zoo.names()
+    if a.benchmark:
+        from . import zoo
+        rows = zoo.benchmark(a.chip, workers=a.workers, ranges=a.range)
+        print(zoo.benchmark_table(rows))
+        if a.json:
+            with open(a.json, "w") as f:
+                json.dump(rows, f, indent=1)
+        return rows
     if a.describe:
         print(chip_mod.describe(a.chip))
         return chip_mod.load(a.chip)
@@ -289,7 +299,7 @@ def main(argv=None):
 
 def entry(argv=None):
     """Console script: exit status 0 on success; a user error (unknown model / chip / population, missing file,
-    bad value) prints one line and exits with status 2 instead of a traceback (release gap 38)."""
+    bad value) prints one line and exits with status 2 instead of a traceback."""
     try:
         main(argv)
     except (ValueError, KeyError, FileNotFoundError, IsADirectoryError, json.JSONDecodeError) as e:

@@ -409,7 +409,7 @@ def evaluate(cm, spikes, active, static=True, chunk=256):
     t_bar = chip.barrier(cm.n_tiles, cm.n_chips)
     W, H = cm.mesh
     # cap the (steps x link-difference) block at ~16M values: past a few hundred MB per array the cumulative sums in
-    # _link_max slow down ~9x (E9: 1406-chip mesh, 256-step chunks 82 ms/step vs <= 128 steps 9 ms/step)
+    # _link_max slow down ~9x (measured on a 1406-chip mesh: 256-step chunks 82 ms/step vs <= 128 steps 9 ms/step)
     chunk = max(1, min(chunk, int(16e6 // max(cm.diff.shape[0], 1))))
     for a in range(0, S.shape[0], chunk):
         s, act = S[a:a + chunk], A[a:a + chunk]

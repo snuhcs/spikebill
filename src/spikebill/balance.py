@@ -9,7 +9,7 @@ minimises the objective: "edp" (energy x step time, default), "energy" or "laten
 Targets: `n_targets` geometric steps from the busiest population's time down to the median population time
 (both from the greedy mapping; neither depends on placement). Until 2026-11-24 the range also stopped at the
 greedy mapping's network time, which moves by +-15% with placement: two near-identical graphs then searched
-different ranges and landed 13% apart in latency (E18). The objective is flat near its optimum (many mappings
+different ranges and landed 13% apart in latency. The objective is flat near its optimum (many mappings
 within a few percent), so `band()` reports the energy / latency / chips spread of the near-optimal candidates.
 """
 import numpy as np
@@ -65,11 +65,11 @@ def balance(graph, chip, spikes, active, objective="edp", targets=None, iters=2,
     place: also search the placement (spikebill.place.search) of every candidate partition, the greedy one included
     (joint partition + placement; one placement search per target); place="split" also lets populations occupy
     non-contiguous blocks (spikebill.place.search(split=True)).
-    margin: headroom (E29). Candidates are generated and chosen under spike counts x (1 + margin), so the chosen
+    margin: headroom. Candidates are generated and chosen under spike counts x (1 + margin), so the chosen
     mapping keeps slack on its busiest cores when the real rates run higher than the given ones; the returned step
     result and the history's step / energy are at the nominal spikes (score and eligibility at the raised ones).
     Not recommended as a default: on SDT V1 a uniform margin of 0.2 recovers 31% of the tail-aware mapping's held-out
-    latency gain and costs up to 12% nominal EDP on the zoo (E29); with per-input samples, use
+    latency gain and costs up to 12% nominal EDP on the zoo models; with per-input samples, use
     Simulator.spread(map_rates=95)."""
     if margin < 0:
         raise ValueError("margin must be >= 0")

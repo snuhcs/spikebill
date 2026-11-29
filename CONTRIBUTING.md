@@ -22,6 +22,11 @@ file by its `version` and sha256, so the rules are strict:
 4. Any changed value bumps `version` and adds a line to `docs/chip_changelog.md`. Results computed with the old
    version keep their old numbers.
 5. Add a test that loads the chip and runs a small network (`tests/test_model.py` has examples).
+6. If per-event energies are calibrated from measurements (`[C]`), fit them on some workloads and report the
+   prediction for at least one workload left out: `spikebill.calibrate.holdout(chip, measurements)` fits a per-event
+   scale (and optionally a per-core-step cost) on all workloads but one and predicts the one left out, in turn. Give
+   the held-out errors in the pull request; the white paper's criterion is a factor 2. A calibration that only fits
+   is not a validation (the white paper's Loihi 2 file fits PilotNet and misses N-DNS by 11-22x).
 
 A maintainer reviews the sources before merging. Measurements on real hardware that tighten a range are especially
 welcome; please describe how they were taken.

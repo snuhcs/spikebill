@@ -4,14 +4,14 @@
  "meta": {
   "model": "SpikeGPT-216M (RWKV-style spiking language model, 18 blocks, d=768)",
   "paper": "Zhu et al., TMLR 2024 (arXiv 2302.13939)",
-  "rates": "measured by us on the public checkpoint (HF ridger/SpikeGPT-OpenWebText-216M) over 8192 WikiText-103 validation tokens (perplexity 215 with a pure-PyTorch port; E19 in the simulator repo); LIF rates per block, relu^2 nonzero fraction, embedding spike rate",
+  "rates": "measured by us on the public checkpoint (HF ridger/SpikeGPT-OpenWebText-216M) over 8192 WikiText-103 validation tokens (perplexity 215 with a pure-PyTorch port); LIF rates per block, relu^2 nonzero fraction, embedding spike rate",
   "claim_mJ": null,
   "claim_convention": "the paper's own energy estimate is not shipped (citation of its number unverified)",
   "unit": "one inference = 1024 tokens, one SNN step per token (divide energy / latency by 1024 per token)",
   "conventions": "Residual stream and every linear-layer input are graded values sent every step (rate 1); LayerNorm, token-shift mixing, the WKV recurrence and sigmoid gates run on a co-processor (ops per element: LN 6, mix 3, WKV 14, sigmoid 4, product 1; one co-processor unit per block for coproc_units='per_unit'); 8-bit weights; relu^2 outputs sent when nonzero.",
   "attention": "coproc",
   "source_commit": "9148912",
-  "built_by": "the white paper's experiment E19"
+  "built_by": "the white paper's multi-chip case study"
  },
  "populations": [
   {
